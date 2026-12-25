@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -209,6 +210,12 @@ public class MainActivity extends Activity {
     }
 
     private class CameraClient extends WebChromeClient {
+        /** Without this, the preview shows a big grey play icon until the camera starts. */
+        @Override
+        public Bitmap getDefaultVideoPoster() {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        }
+
         @Override
         public void onPermissionRequest(PermissionRequest request) {
             boolean wantsCamera = Arrays.asList(request.getResources())
