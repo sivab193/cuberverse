@@ -3,8 +3,8 @@ import type { Algorithm } from "./schema"
 /**
  * Hand-authored sets that complement the imported jperm.net data
  * (sets.gen.ts): the beginner-method walkthrough steps carried over from the
- * original site (ids preserved so existing user progress survives), basic
- * F2L inserts, and a machine-verified pyraminx last-layer set — pyraminx
+ * original site (ids preserved so existing user progress survives), one basic
+ * F2L insert, and a machine-verified pyraminx last-layer set — pyraminx
  * algorithms aren't covered by jperm.net, so these were found by
  * brute-force search on the lib/puzzle model (.gen/pyra-search).
  */
@@ -128,42 +128,16 @@ export const beginnerAlgorithms: Algorithm[] = [
     description: "Repeat for each corner (with U turns in between) to finish the cube.",
   },
 
-  // --- Basic F2L inserts (legacy ids; full 41-case F2L is a planned set) ---
-  {
-    id: "f2l-1",
-    name: "F2L: Split Pair (Right)",
-    cubeType: "3x3",
-    method: "CFOP",
-    category: "F2L",
-    algorithm: "U R U' R'",
-    description: "Basic corner-edge pair insertion.",
-  },
-  {
-    id: "f2l-2",
-    name: "F2L: Pair Over Slot",
-    cubeType: "3x3",
-    method: "CFOP",
-    category: "F2L",
-    algorithm: "R U R'",
-    description: "Corner above edge — both facing out.",
-  },
-  {
-    id: "f2l-3",
-    name: "F2L: Separated Pair",
-    cubeType: "3x3",
-    method: "CFOP",
-    category: "F2L",
-    algorithm: "U' R U' R' U R U R'",
-    description: "Corner and edge separated on top.",
-  },
+  // --- F2L drill (legacy id; the 41 real cases live in f2l.ts) ---
   {
     id: "f2l-4",
     name: "F2L: Simple Insert",
     cubeType: "3x3",
     method: "CFOP",
     category: "F2L",
+    group: "Basic insert",
     algorithm: "R U' R'",
-    description: "Simple insertion from the top layer.",
+    description: "Simple insertion from the top layer. Many F2L cases finish with this.",
   },
 
   // --- 2x2 beginner steps (legacy ids; full sets come from jperm data) ---

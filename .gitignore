@@ -9,6 +9,7 @@ package-lock.json
 # next.js
 /.next/
 /out/
+/.next-android/
 
 # production
 /build
@@ -33,3 +34,14 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .claude/settings.local.json
+
+# android app (pnpm build:android)
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/src/main/assets/
+/android/local.properties
+/android/keystore.properties
+*.jks
+*.keystore
+*.apk

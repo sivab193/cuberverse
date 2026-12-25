@@ -20,7 +20,7 @@ export interface ScanFlowProps {
   mode: ScanMode
   /** All faces captured by the live camera, in the mode's capture order. */
   onComplete: (capture: ScanCapture) => void
-  /** Camera unavailable â€” the page should fall back to manual entry. */
+  /** Camera unavailable: the page should fall back to manual entry. */
   onCameraError: (message: string) => void
   /** Lets a 3x3 free scan fall back to the more prescriptive automatic path. */
   onModeChange?: (mode: ScanMode) => void
@@ -247,10 +247,13 @@ export function ScanFlow({
               : `Automatic guided scan: face ${current + 1} of ${steps.length} (${steps[current].face})`}
         </p>
         <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-          {notice ?? (freeScan
+          {freeScan
             ? "Start anywhere. Keep one face inside the guide, hold steady for a moment, then rotate the cube to show the next face."
-            : steps[current]?.instruction)}
+            : steps[current]?.instruction}
         </p>
+        {/* Alongside the instruction, never instead of it: a guided scan only
+            works if you can see which face comes next. */}
+        {notice && <p className="mx-auto mt-1 max-w-md text-sm text-accent">{notice}</p>}
         <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground">{status}</p>
       </div>
 

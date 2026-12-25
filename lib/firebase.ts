@@ -1,5 +1,12 @@
-import { initializeApp, getApps } from "firebase/app"
-import { getAuth, connectAuthEmulator } from "firebase/auth"
+import { initializeApp, getApps, type FirebaseApp } from "firebase/app"
+import {
+  browserLocalPersistence,
+  connectAuthEmulator,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  type Auth,
+} from "firebase/auth"
 import { getFirestore } from "firebase/firestore"
 
 const envConfig = {
@@ -30,7 +37,7 @@ if (!isFirebaseConfigured && typeof window !== "undefined") {
     .filter(([, value]) => !value)
     .map(([key]) => key)
   console.warn(
-    `Firebase is not configured — accounts, solve history, and progress are disabled. Missing env vars: ${missing.join(", ")}. See .env.example.`,
+    `Firebase is not configured — sign-in is disabled and progress is saved on this device. Missing env vars: ${missing.join(", ")}. See .env.example.`,
   )
 }
 
@@ -53,7 +60,24 @@ const firebaseConfig = isFirebaseConfigured
 // creates an app object so imports don't crash; isFirebaseConfigured gates
 // actual usage.
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0]
-export const auth = getAuth(app)
+
+/**
+ * We only sign in with email and password. getAuth() would also set up popup
+ * sign-in, which downloads a script from apis.google.com on every phone visit.
+ */
+function createAuth(firebaseApp: FirebaseApp): Auth {
+  if (typeof window === "undefined") return getAuth(firebaseApp)
+  try {
+    return initializeAuth(firebaseApp, {
+      persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    })
+  } catch {
+    // Already set up, e.g. after a hot reload.
+    return getAuth(firebaseApp)
+  }
+}
+
+export const auth = createAuth(app)
 export const db = getFirestore(app)
 
 // Local emulator support — opt-in only, never implicit.

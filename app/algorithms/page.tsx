@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from "react"
+import { useState, useEffect, useMemo, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Navigation } from "@/components/navigation"
 import { Button } from "@/components/ui/button"
@@ -10,13 +10,9 @@ import { AlgorithmDetailDialog } from "@/components/algorithm-detail-dialog"
 import { CaseDiagram } from "@/components/case-diagram"
 import { cn } from "@/lib/utils"
 import { Check, ChevronDown, Copy, Play, Search, Sparkles, Star, X } from "lucide-react"
-import { useAuthState } from "react-firebase-hooks/auth"
-import { auth, db } from "@/lib/firebase"
-import { doc, setDoc, getDoc } from "firebase/firestore"
+import { copyText } from "@/lib/clipboard"
+import { useAlgoProgress, useFavorites, type Progress } from "@/lib/user-data"
 
-type Progress = "learning" | "learned"
-type AlgoProgress = Record<string, Progress>
-/** Signed-out users only ever see "all". */
 type Lens = "all" | "favorites" | "learning" | "learned"
 
 const CUBE_ORDER: CubeType[] = ["3x3", "2x2", "4x4", "5x5", "6x6", "7x7", "pyraminx"]
@@ -70,25 +66,26 @@ function order<T>(values: T[], reference: T[]): T[] {
   return [...values].sort((a, b) => rank(a) - rank(b))
 }
 
-const CUBE_LABEL = (cube: CubeType) => (cube === "pyraminx" ? "Pyraminx" : cube.toUpperCase())
+const CUBE_LABEL = (cube: CubeType) => (cube === "pyraminx" ? "Pyraminx" : cube)
 
 function AlgorithmsContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
 
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [selectedCube, setSelectedCube] = useState<CubeType>(
-    (searchParams.get("cube") as CubeType) || "3x3",
-  )
+  const [selectedCube, setSelectedCube] = useState<CubeType>(() => {
+    // The URL can say anything; only accept a puzzle that has algorithms.
+    const requested = searchParams.get("cube")
+    return algorithms.find((a) => a.cubeType === requested)?.cubeType ?? "3x3"
+  })
   const [selectedMethod, setSelectedMethod] = useState<MethodType>(
     (searchParams.get("method") as MethodType) || "CFOP",
   )
   const [search, setSearch] = useState("")
   const [lens, setLens] = useState<Lens>("all")
   const [detail, setDetail] = useState<Algorithm | null>(null)
-  const [user] = useAuthState(auth)
-  const [algoProgress, setAlgoProgress] = useState<AlgoProgress>({})
-  const [favorites, setFavorites] = useState<Set<string>>(new Set())
+  const { progress: algoProgress, setStatus } = useAlgoProgress()
+  const { favorites, toggleFavorite } = useFavorites()
 
   const cubeTypes = useMemo(
     () => order(Array.from(new Set(algorithms.map((a) => a.cubeType))), CUBE_ORDER),
@@ -121,68 +118,10 @@ function AlgorithmsContent() {
     router.replace(`?${params.toString()}`, { scroll: false })
   }, [selectedCube, selectedMethod, router])
 
-  // Signing out must not strand you on an empty "my favorites" view.
-  useEffect(() => {
-    if (!user) setLens("all")
-  }, [user])
-
-  const fetchAlgoProgress = useCallback(async () => {
-    if (!user) return
-    try {
-      const docSnap = await getDoc(doc(db, "algoProgress", user.uid))
-      if (docSnap.exists()) setAlgoProgress(docSnap.data() as AlgoProgress)
-    } catch (error) {
-      console.error("Error fetching algo progress:", error)
-    }
-  }, [user])
-
-  const fetchFavorites = useCallback(async () => {
-    if (!user) return
-    try {
-      const docSnap = await getDoc(doc(db, "favorites", user.uid))
-      if (docSnap.exists()) setFavorites(new Set(docSnap.data().algoIds || []))
-    } catch (error) {
-      console.error("Error fetching favorites:", error)
-    }
-  }, [user])
-
-  useEffect(() => {
-    if (user) {
-      fetchAlgoProgress()
-      fetchFavorites()
-    }
-  }, [user, fetchAlgoProgress, fetchFavorites])
-
-  const toggleFavorite = async (algoId: string) => {
-    if (!user) return
-    const next = new Set(favorites)
-    if (next.has(algoId)) next.delete(algoId)
-    else next.add(algoId)
-    setFavorites(next) // optimistic — a failed write is logged, not blocking
-    try {
-      await setDoc(doc(db, "favorites", user.uid), { algoIds: Array.from(next) })
-    } catch (error) {
-      console.error("Error updating favorites:", error)
-      setFavorites(favorites)
-    }
-  }
-
-  /** none → learning → learned → none. Previously only settable on the dashboard. */
-  const cycleProgress = async (algoId: string) => {
-    if (!user) return
+  /** none → learning → learned → none. */
+  const cycleProgress = (algoId: string) => {
     const current = algoProgress[algoId]
-    const next: AlgoProgress = { ...algoProgress }
-    if (current === undefined) next[algoId] = "learning"
-    else if (current === "learning") next[algoId] = "learned"
-    else delete next[algoId]
-
-    setAlgoProgress(next)
-    try {
-      await setDoc(doc(db, "algoProgress", user.uid), next)
-    } catch (error) {
-      console.error("Error updating algo progress:", error)
-      setAlgoProgress(algoProgress)
-    }
+    setStatus(algoId, current === undefined ? "learning" : current === "learning" ? "learned" : null)
   }
 
   const inMethod = useMemo(
@@ -231,9 +170,11 @@ function AlgorithmsContent() {
   }, [filtered])
 
   const copyToClipboard = (text: string, id: string) => {
-    void navigator.clipboard.writeText(text)
-    setCopiedId(id)
-    setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 2000)
+    void copyText(text).then((ok) => {
+      if (!ok) return
+      setCopiedId(id)
+      setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 2000)
+    })
   }
 
   const learnedPct = counts.all > 0 ? Math.round((counts.learned / counts.all) * 100) : 0
@@ -294,7 +235,7 @@ function AlgorithmsContent() {
               value={counts.all}
               accent
             />
-            {user && counts.all > 0 && (
+            {counts.all > 0 && (
               <Stat label="Learned" value={`${learnedPct}%`} accent />
             )}
           </dl>
@@ -351,27 +292,25 @@ function AlgorithmsContent() {
             </div>
           </div>
 
-          {user && (
-            <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
-              {lenses.map(({ key, label, count }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setLens(key)}
-                  aria-pressed={lens === key}
-                  className={cn(
-                    "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                    lens === key
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {label}
-                  <span className="ml-1.5 tabular-nums opacity-60">{count}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-3 sm:mx-0 sm:px-0">
+            {lenses.map(({ key, label, count }) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setLens(key)}
+                aria-pressed={lens === key}
+                className={cn(
+                  "shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  lens === key
+                    ? "bg-secondary text-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+                <span className="ml-1.5 tabular-nums opacity-60">{count}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -401,7 +340,7 @@ function AlgorithmsContent() {
                 <details key={category} open className="group mb-4 rounded-xl border border-border bg-card last:mb-0">
                   <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 marker:content-none sm:px-5">
                     <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
-                    <h2 id={sectionId(category)} className="text-xl font-bold tracking-tight sm:text-2xl">{category}</h2>
+                    <h2 id={sectionId(category)} className="scroll-mt-48 text-xl font-bold tracking-tight sm:text-2xl">{category}</h2>
                     <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
                       {total}
                     </span>
@@ -423,7 +362,6 @@ function AlgorithmsContent() {
                               algo={algo}
                               status={algoProgress[algo.id]}
                               favorite={favorites.has(algo.id)}
-                              signedIn={Boolean(user)}
                               copied={copiedId === algo.id}
                               onOpen={() => setDetail(algo)}
                               onCopy={() => copyToClipboard(algo.algorithm, algo.id)}
@@ -541,7 +479,6 @@ interface AlgorithmCardProps {
   algo: Algorithm
   status?: Progress
   favorite: boolean
-  signedIn: boolean
   copied: boolean
   onOpen: () => void
   onCopy: () => void
@@ -553,7 +490,6 @@ function AlgorithmCard({
   algo,
   status,
   favorite,
-  signedIn,
   copied,
   onOpen,
   onCopy,
@@ -602,33 +538,21 @@ function AlgorithmCard({
             {status}
           </span>
         )}
+      </button>
 
-        {signedIn && (
-          <span
-            role="button"
-            tabIndex={0}
-            aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
-            aria-pressed={favorite}
-            onClick={(e) => {
-              e.stopPropagation()
-              onFavorite()
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return
-              e.preventDefault()
-              e.stopPropagation()
-              onFavorite()
-            }}
-            className={cn(
-              "absolute right-2 top-2 z-10 cursor-pointer rounded-md p-1.5 transition-colors hover:bg-secondary",
-              favorite
-                ? "text-chart-5"
-                : "text-muted-foreground opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-            )}
-          >
-            <Star className={cn("h-4 w-4", favorite && "fill-current")} />
-          </span>
+      {/* A sibling, not a child: buttons can't nest. Always visible, because a
+          phone has no hover to reveal it. */}
+      <button
+        type="button"
+        aria-label={favorite ? `Remove ${algo.name} from favorites` : `Add ${algo.name} to favorites`}
+        aria-pressed={favorite}
+        onClick={onFavorite}
+        className={cn(
+          "absolute right-1 top-1 z-10 rounded-md p-2.5 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          favorite ? "text-chart-5" : "text-muted-foreground",
         )}
+      >
+        <Star className={cn("h-4 w-4", favorite && "fill-current")} />
       </button>
 
       <div className="flex flex-1 flex-col p-4">
@@ -662,31 +586,24 @@ function AlgorithmCard({
         )}
 
         <div className="mt-auto flex items-center gap-2 pt-1">
-          {signedIn ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="flex-1"
-              onClick={onCycleProgress}
-              title="Cycle: not started → learning → learned"
-            >
-              {status === "learned" ? (
-                <>
-                  <Check className="mr-1.5 h-3.5 w-3.5 text-success" />
-                  Learned
-                </>
-              ) : status === "learning" ? (
-                "Learning"
-              ) : (
-                "Mark as learning"
-              )}
-            </Button>
-          ) : (
-            <Button size="sm" variant="outline" className="flex-1" onClick={onOpen}>
-              <Play className="mr-1.5 h-3.5 w-3.5" />
-              Watch in 3D
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="outline"
+            className="flex-1"
+            onClick={onCycleProgress}
+            title="Cycle: not started → learning → learned"
+          >
+            {status === "learned" ? (
+              <>
+                <Check className="mr-1.5 h-3.5 w-3.5 text-success" />
+                Learned
+              </>
+            ) : status === "learning" ? (
+              "Learning"
+            ) : (
+              "Mark as learning"
+            )}
+          </Button>
 
           <Button
             size="sm"

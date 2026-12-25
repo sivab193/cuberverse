@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { SolutionPlayer } from "@/components/solution-player"
+import { copyText } from "@/lib/clipboard"
 import { CUBE_TYPE_TO_PUZZLE, type Algorithm } from "@/lib/algorithms"
 
 export interface AlgorithmDetailDialogProps {
@@ -29,9 +30,11 @@ export function AlgorithmDetailDialog({ algorithm, onOpenChange }: AlgorithmDeta
   const [copied, setCopied] = useState<string | null>(null)
 
   const copy = (text: string) => {
-    void navigator.clipboard.writeText(text)
-    setCopied(text)
-    setTimeout(() => setCopied((current) => (current === text ? null : current)), 2000)
+    void copyText(text).then((ok) => {
+      if (!ok) return
+      setCopied(text)
+      setTimeout(() => setCopied((current) => (current === text ? null : current)), 2000)
+    })
   }
 
   return (
