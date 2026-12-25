@@ -9,11 +9,13 @@ import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -47,6 +49,9 @@ public class MainActivity extends Activity {
                     + "(document.activeElement||document.body).dispatchEvent("
                     + "new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));"
                     + "return true})()";
+
+    /** Static so that it survives the restart it guards against. */
+    private static long lastRestart;
 
     private WebView webView;
     private PermissionRequest pendingCameraRequest;
@@ -171,6 +176,20 @@ public class MainActivity extends Activity {
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
             return HOST.equals(url.getHost()) ? serveAsset(url.getPath()) : null;
+        }
+
+        /**
+         * Android may kill the page's process to free memory. Unhandled, that
+         * closes the whole app, so start the screen again; solves are saved.
+         */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            long now = SystemClock.elapsedRealtime();
+            boolean keepsFailing = lastRestart != 0 && now - lastRestart < 30_000;
+            lastRestart = now;
+            if (keepsFailing) finish();
+            else recreate();
+            return true;
         }
 
         /** Links to other sites open in the phone's browser. */
