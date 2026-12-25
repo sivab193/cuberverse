@@ -96,3 +96,4 @@ export function createPuzzle(puzzle: PuzzleId): PuzzleModel {
   }
   return new NxnModel(puzzle, NxnCube.solved(meta.n))
 }
+export { caseSetup } from "./case"

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { ALGORITHM_SETS } from "@/lib/algorithms/sets.gen"
-import { extraAlgorithms, pyraminxAlgorithms } from "@/lib/algorithms/extras"
+import { pyraminxAlgorithms } from "@/lib/algorithms/extras"
+import { f2lAlgorithms } from "@/lib/algorithms/f2l"
 import { algorithms } from "@/lib/algorithms"
 import { CUBE_TYPE_TO_PUZZLE, type Algorithm } from "@/lib/algorithms/schema"
 import { NxnCube } from "@/lib/puzzle/nxn"
 import { PyraminxPuzzle } from "@/lib/puzzle/pyraminx"
-import { parseSequence } from "@/lib/puzzle/notation"
+import { invertMoves, parseSequence } from "@/lib/puzzle/notation"
 import { FACE_ORDER, PYRAMINX_FACE_ORDER, type Face } from "@/lib/puzzle/types"
 
 /**
@@ -160,6 +161,51 @@ function allAlgs(algo: Algorithm): string[] {
   return [algo.algorithm, ...(algo.alternatives ?? [])]
 }
 
+/** Every place the FR pair can be, as sticker positions in a fixed order. */
+const F2L_CORNER_SPOTS = [
+  ["D:0:2", "F:2:2", "R:2:0"],
+  ["U:0:0", "L:0:0", "B:0:2"],
+  ["U:0:2", "B:0:0", "R:0:2"],
+  ["U:2:2", "R:0:0", "F:0:2"],
+  ["U:2:0", "F:0:0", "L:0:2"],
+]
+const F2L_EDGE_SPOTS = [
+  ["F:1:2", "R:1:0"],
+  ["U:0:1", "B:0:1"],
+  ["U:1:0", "L:0:1"],
+  ["U:1:2", "R:0:1"],
+  ["U:2:1", "F:0:1"],
+]
+
+/**
+ * Identifies the F2L case an algorithm solves: where the pair sits and how it
+ * is turned, ignoring turns of the top layer. Throws if the algorithm
+ * disturbs the cross or another slot.
+ */
+function f2lCase(alg: string): string {
+  const cube = NxnCube.solved(3)
+  cube.applyMoves(invertMoves(parseSequence(alg, "333")))
+  if (!onlyLastLayerAndFrSlot(cube)) throw new Error(`"${alg}" breaks solved F2L pieces`)
+
+  const locate = (view: NxnCube, spots: string[][], piece: string, first: string) => {
+    for (const [index, keys] of spots.entries()) {
+      const colors = keys.map((key) => {
+        const [face, row, col] = key.split(":")
+        return view.getSticker(face as Face, Number(row), Number(col))
+      })
+      if ([...colors].sort().join("") === piece) return `${index}:${colors.indexOf(first)}`
+    }
+    throw new Error(`"${alg}" loses the ${piece} piece`)
+  }
+  return ["", "U", "U2", "U'"]
+    .map((turn) => {
+      const view = cube.clone()
+      view.applyMoves(parseSequence(turn, "333"))
+      return `${locate(view, F2L_CORNER_SPOTS, "DFR", "D")}|${locate(view, F2L_EDGE_SPOTS, "FR", "F")}`
+    })
+    .sort()[0]
+}
+
 describe("algorithm dataset integrity", () => {
   it("has globally unique ids", () => {
     const seen = new Set<string>()
@@ -196,6 +242,20 @@ describe("algorithm dataset integrity", () => {
     })
   }
 
+  it("f2l: covers all 41 cases once, and alternatives solve the same case", () => {
+    expect(f2lAlgorithms.length).toBe(41)
+    const cases = new Set<string>()
+    for (const algo of f2lAlgorithms) {
+      const solved = f2lCase(algo.algorithm)
+      expect(solved, `${algo.id} starts already solved`).not.toBe("0:0|0:0")
+      cases.add(solved)
+      for (const alternative of algo.alternatives ?? []) {
+        expect(f2lCase(alternative), `${algo.id}: "${alternative}"`).toBe(solved)
+      }
+    }
+    expect(cases.size).toBe(41)
+  })
+
   it("pyraminx last-layer set: distinct, minimal-looking, edge-only states", () => {
     const llCases = pyraminxAlgorithms.filter((a) => a.id.startsWith("pyra-ll-"))
     expect(llCases.length).toBe(11)
@@ -221,8 +281,8 @@ describe("algorithm dataset integrity", () => {
     }
   })
 
-  it("extras keep the legacy progress ids alive", () => {
-    const ids = new Set(extraAlgorithms.map((a) => a.id))
+  it("keeps the legacy progress ids alive", () => {
+    const ids = new Set(algorithms.map((a) => a.id))
     for (const id of [
       "beginner-middle",
       "beginner-middle-left",

@@ -25,6 +25,8 @@ function loadVendored<T>(subpath: string): Promise<T> {
   if (!promise) {
     promise = runtimeImport(`${VENDOR_BASE}/${subpath}/index.js`)
     cache.set(subpath, promise)
+    // A failed load (e.g. a dropped connection) must not be remembered forever.
+    promise.catch(() => cache.delete(subpath))
   }
   return promise as Promise<T>
 }

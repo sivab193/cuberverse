@@ -2,7 +2,7 @@ import {
   NxnCube,
   PUZZLES,
   PyraminxPuzzle,
-  invertMoves,
+  caseSetup,
   parseSequence,
   type Face,
   type PuzzleId,
@@ -13,7 +13,7 @@ import { BODY_COLOR, PYRAMINX_COLORS, STICKER_COLORS } from "@/components/puzzle
 /**
  * Static 2D picture of the case an algorithm solves.
  *
- * The case is the algorithm's inverse applied to a solved puzzle — the same
+ * The case is the algorithm undone from a solved puzzle (see caseSetup) — the same
  * state the 3D player starts from, so a card and its "Watch in 3D" dialog
  * always show the same cube. Colors come from the 3D viewer's scheme for the
  * same reason.
@@ -65,7 +65,7 @@ function caseStickers(puzzle: PuzzleId, alg: string): string[][] | null {
 
   let stickers: string[][] | null = null
   try {
-    const moves = invertMoves(parseSequence(alg, puzzle))
+    const moves = caseSetup(parseSequence(alg, puzzle), puzzle)
     if (puzzle === "pyraminx") {
       const model = PyraminxPuzzle.solved()
       model.applyMoves(moves)

@@ -214,6 +214,15 @@ export function fetchWcaPerson(wcaId: string): Promise<WcaPersonInfo> {
   return promise
 }
 
+const byStartDate = (competitions: WcaCompetition[]) =>
+  [...competitions].sort((a, b) => a.start_date.localeCompare(b.start_date))
+
+/** Every competition a person has competed in, oldest first (browser). */
+export async function fetchWcaPersonCompetitions(wcaId: string): Promise<WcaCompetition[]> {
+  const id = wcaId.trim().toUpperCase()
+  return byStartDate(await getJson(`/persons/${encodeURIComponent(id)}/competitions`))
+}
+
 /**
  * Server-side variant for the public /wca page.
  *
@@ -234,7 +243,7 @@ export async function fetchWcaPersonIsr(
   return (await res.json()) as WcaPersonInfo
 }
 
-/** Every competition a person has competed in, oldest first. */
+/** Server-side variant of fetchWcaPersonCompetitions. */
 export async function fetchWcaPersonCompetitionsIsr(
   wcaId: string,
   revalidate = 3600,
@@ -244,8 +253,7 @@ export async function fetchWcaPersonCompetitionsIsr(
     { headers: { Accept: "application/json" }, next: { revalidate } },
   )
   if (!res.ok) throw new Error(`WCA API error ${res.status}`)
-  const competitions = (await res.json()) as WcaCompetition[]
-  return competitions.sort((a, b) => a.start_date.localeCompare(b.start_date))
+  return byStartDate((await res.json()) as WcaCompetition[])
 }
 
 let countriesCache: Promise<WcaCountry[]> | null = null
@@ -254,6 +262,9 @@ export function fetchWcaCountries(): Promise<WcaCountry[]> {
   countriesCache ??= getJson<WcaCountry[]>("/countries").then((countries) =>
     [...countries].sort((a, b) => a.name.localeCompare(b.name)),
   )
+  countriesCache.catch(() => {
+    countriesCache = null
+  })
   return countriesCache
 }
 

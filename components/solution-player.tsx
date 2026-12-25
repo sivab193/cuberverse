@@ -7,7 +7,7 @@ import {
   usePuzzleController,
   usePuzzleControllerState,
 } from "@/components/puzzle-viewer/use-puzzle-controller"
-import { invertMoves, parseSequence, type PuzzleId } from "@/lib/puzzle"
+import { caseSetup, parseSequence, type PuzzleId } from "@/lib/puzzle"
 
 export interface SolutionPlayerProps {
   puzzle: PuzzleId
@@ -30,10 +30,10 @@ export function SolutionPlayer({ puzzle, solution, viewerClassName }: SolutionPl
   const moveStrings = useMemo(() => solution.split(/\s+/).filter(Boolean), [solution])
 
   useEffect(() => {
-    controller.setBase(invertMoves(moves))
+    controller.setBase(caseSetup(moves, puzzle))
     controller.applyMoves(moves, { instant: true })
     controller.seekTo(0)
-  }, [controller, moves])
+  }, [controller, moves, puzzle])
 
   return (
     <div className="space-y-4">

@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/vendor-cubing.mjs && next build",
+    "build:android": "node scripts/build-android.mjs",
     "dev": "node scripts/vendor-cubing.mjs && next dev",
     "lint": "eslint .",
     "start": "next start",

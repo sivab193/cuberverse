@@ -76,7 +76,8 @@ export default function RootLayout({
           {children}
         </div>
         <Footer />
-        <Analytics />
+        {/* The offline app has no server to report to. */}
+        {!process.env.NEXT_PUBLIC_ANDROID_APP && <Analytics />}
       </body>
     </html>
   )

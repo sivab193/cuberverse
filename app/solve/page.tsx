@@ -50,6 +50,11 @@ export default function SolvePage() {
     return result.ok ? [] : result.errors
   }, [step, puzzle, facelets])
 
+  const editFacelets = (next: string) => {
+    setFacelets(next)
+    setSolveError(null) // it was about the colors before this edit
+  }
+
   const startScan = (id: SolvablePuzzleId) => {
     setPuzzle(id)
     setCameraMessage(null)
@@ -137,7 +142,7 @@ export default function SolvePage() {
           <h1 className="mb-3 text-3xl font-bold sm:text-4xl">Scan &amp; Solve</h1>
           <p className="text-base text-muted-foreground sm:text-lg">
             Show your scrambled puzzle to the camera and get a shortest-path solution played
-            back in 3D. Everything runs on your device — no photos leave the browser.
+            back in 3D. Everything runs on your device — no photos leave it.
           </p>
         </div>
 
@@ -200,7 +205,7 @@ export default function SolvePage() {
             <ColorReview
               puzzle={puzzle}
               facelets={facelets}
-              onChange={setFacelets}
+              onChange={editFacelets}
               errors={errors}
             />
 

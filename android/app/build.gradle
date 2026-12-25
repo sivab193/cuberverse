@@ -1,0 +1,61 @@
+plugins {
+    id "com.android.application"
+}
+
+// See "Android app" in the README. Without this file, builds use the debug key.
+def keystoreFile = rootProject.file("keystore.properties")
+def keystore = new Properties()
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystore.load(it) }
+}
+
+android {
+    namespace = "dev.siv19.cuberverse"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "dev.siv19.cuberverse"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            release {
+                storeFile = file(keystore["storeFile"])
+                storePassword = keystore["storePassword"]
+                keyAlias = keystore["keyAlias"]
+                keyPassword = keystore["keyPassword"]
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            signingConfig = keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // The default pattern drops folders starting with "_", which would
+        // leave out _next/ and with it all of the site's code.
+        ignoreAssetsPattern = "!.svn:!.git:!.DS_Store:!*~"
+    }
+}
+
+// Gradle on its own can't export the site, so catch a missing copy early.
+tasks.named("preBuild") {
+    doFirst {
+        if (!file("src/main/assets/web/index.html").exists()) {
+            throw new GradleException("The site is missing. Run `pnpm build:android` from the repository root.")
+        }
+    }
+}

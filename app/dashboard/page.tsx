@@ -1,116 +1,34 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { Navigation } from "@/components/navigation"
 import { Card } from "@/components/ui/card"
-import { useAuthState } from "react-firebase-hooks/auth"
-import { auth, db } from "@/lib/firebase"
-import { collection, query, where, orderBy, getDocs, doc, setDoc, getDoc, Timestamp } from "firebase/firestore"
 import { algorithms } from "@/lib/algorithms"
+import { isFirebaseConfigured } from "@/lib/firebase"
+import { bestSingle, formatAverage, formatSolve } from "@/lib/solve-stats"
+import { useAccount, useAlgoProgress, useSolves } from "@/lib/user-data"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Trophy, Clock, TrendingUp, BookOpen } from "lucide-react"
 import { WcaProfileCard } from "@/components/wca-profile-card"
 
-interface Solve {
-  time: number
-  cubeType: string
-  timestamp: Timestamp
-}
-
-interface AlgoProgress {
-  [algoId: string]: "learning" | "learned"
-}
-
 export default function DashboardPage() {
-  const router = useRouter()
-  const [user, loading] = useAuthState(auth)
-  const [solves, setSolves] = useState<Solve[]>([])
-  const [algoProgress, setAlgoProgress] = useState<AlgoProgress>({})
+  const { user } = useAccount()
+  const { solves, loading, error } = useSolves()
+  const { progress: algoProgress, setStatus: updateAlgoProgress } = useAlgoProgress()
 
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push("/auth")
-    }
-  }, [user, loading, router])
-
-  const fetchSolves = useCallback(async () => {
-    if (!user) return
-
-    try {
-      const q = query(collection(db, "solves"), where("userId", "==", user.uid), orderBy("timestamp", "desc"))
-      const querySnapshot = await getDocs(q)
-      const solvesData = querySnapshot.docs.map((doc) => doc.data() as Solve)
-      setSolves(solvesData)
-    } catch (error) {
-      console.error("Error fetching solves:", error)
-    }
-  }, [user])
-
-  const fetchAlgoProgress = useCallback(async () => {
-    if (!user) return
-
-    try {
-      const docRef = doc(db, "algoProgress", user.uid)
-      const docSnap = await getDoc(docRef)
-
-      if (docSnap.exists()) {
-        setAlgoProgress(docSnap.data() as AlgoProgress)
-      }
-    } catch (error) {
-      console.error("Error fetching algo progress:", error)
-    }
-  }, [user])
-
-  useEffect(() => {
-    if (user) {
-      fetchSolves()
-      fetchAlgoProgress()
-    }
-  }, [user, fetchSolves, fetchAlgoProgress])
-
-  const updateAlgoProgress = async (algoId: string, status: "learning" | "learned" | null) => {
-    if (!user) return
-
-    try {
-      const newProgress = { ...algoProgress }
-
-      if (status === null) {
-        delete newProgress[algoId]
-      } else {
-        newProgress[algoId] = status
-      }
-
-      await setDoc(doc(db, "algoProgress", user.uid), newProgress)
-      setAlgoProgress(newProgress)
-    } catch (error) {
-      console.error("Error updating algo progress:", error)
-    }
-  }
-
-  const formatTime = (ms: number): string => {
-    const totalSeconds = Math.floor(ms / 1000)
-    const minutes = Math.floor(totalSeconds / 60)
-    const seconds = totalSeconds % 60
-    const milliseconds = Math.floor((ms % 1000) / 10)
-
-    if (minutes > 0) {
-      return `${minutes}:${seconds.toString().padStart(2, "0")}.${milliseconds.toString().padStart(2, "0")}`
-    }
-    return `${seconds}.${milliseconds.toString().padStart(2, "0")}`
-  }
-
-  const bestTime = solves.length > 0 ? Math.min(...solves.map((s) => s.time)) : 0
+  // A best time across different puzzles means nothing, so name the puzzle:
+  // the one timed most recently.
+  const mainCube = solves[0]?.cubeType
+  const best = bestSingle(solves.filter((solve) => solve.cubeType === mainCube))
   const totalSolves = solves.length
-  const learningCount = Object.values(algoProgress).filter((s) => s === "learning").length
-  const learnedCount = Object.values(algoProgress).filter((s) => s === "learned").length
-  // Only the algorithms the user actually tracks — the full library is hundreds of cases.
+  // Only the algorithms the user actually tracks; the full library is hundreds of cases.
   const trackedAlgorithms = algorithms.filter((algo) => algoProgress[algo.id])
+  const learningCount = trackedAlgorithms.filter((a) => algoProgress[a.id] === "learning").length
+  const learnedCount = trackedAlgorithms.length - learningCount
 
-  if (loading || !user) {
+  if (loading) {
     return (
       <div>
         <Navigation />
@@ -128,7 +46,18 @@ export default function DashboardPage() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="mb-6 sm:mb-8">
           <h1 className="mb-2 text-3xl font-bold sm:text-4xl">Dashboard</h1>
-          <p className="text-muted-foreground">Track your progress and improvement</p>
+          <p className="text-muted-foreground">
+            {user ? "Track your progress and improvement" : "Saved on this device."}
+            {!user && isFirebaseConfigured && (
+              <>
+                {" "}
+                <Link href="/auth" className="text-primary underline-offset-4 hover:underline">
+                  Sign in
+                </Link>{" "}
+                to keep future progress in your account.
+              </>
+            )}
+          </p>
         </div>
 
         {/* Stats Grid */}
@@ -136,10 +65,10 @@ export default function DashboardPage() {
           <Card className="p-4 sm:p-6">
             <div className="mb-2 flex items-center gap-2 text-muted-foreground">
               <Trophy className="h-4 w-4 shrink-0" />
-              <span className="text-xs sm:text-sm">Best Time</span>
+              <span className="text-xs sm:text-sm">Best{mainCube ? ` ${mainCube}` : " Time"}</span>
             </div>
             <div className="font-mono text-2xl font-bold tabular-nums sm:text-3xl">
-              {bestTime > 0 ? formatTime(bestTime) : "-"}
+              {formatAverage(best)}
             </div>
           </Card>
 
@@ -168,9 +97,13 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        <div className="mb-8">
-          <WcaProfileCard uid={user.uid} />
-        </div>
+        {user && (
+          <div className="mb-8">
+            <WcaProfileCard uid={user.uid} />
+          </div>
+        )}
+
+        {error && <p className="mb-6 text-sm text-destructive">{error}</p>}
 
         <Tabs defaultValue="solves">
           <TabsList className="grid w-full grid-cols-2 sm:w-fit">
@@ -187,7 +120,7 @@ export default function DashboardPage() {
                 <div className="space-y-2">
                   {solves.slice(0, 20).map((solve, idx) => (
                     <div
-                      key={idx}
+                      key={solve.id}
                       className="flex items-center justify-between gap-3 rounded-lg bg-secondary p-3 sm:p-4"
                     >
                       <div className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -195,7 +128,7 @@ export default function DashboardPage() {
                         <Badge variant="outline">{solve.cubeType}</Badge>
                       </div>
                       <span className="font-mono font-semibold tabular-nums sm:text-lg">
-                        {formatTime(solve.time)}
+                        {formatSolve(solve)}
                       </span>
                     </div>
                   ))}

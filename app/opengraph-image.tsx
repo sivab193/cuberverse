@@ -11,6 +11,8 @@ import { algorithms } from "@/lib/algorithms"
 export const alt = "CuberVerse — every cube algorithm, drawn as the case it solves"
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
+// Lets the static export (the Android app build) include this route.
+export const dynamic = "force-static"
 
 const BG = "#14141d"
 const FG = "#fafafa"

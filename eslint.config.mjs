@@ -5,6 +5,8 @@ const config = [
   {
     ignores: [
       ".next/**",
+      ".next-android/**",
+      "android/**",
       "node_modules/**",
       "next-env.d.ts",
       // Generated at dev/build time (vendored cubing ESM, mapping tables).
