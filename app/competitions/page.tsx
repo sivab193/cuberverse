@@ -108,7 +108,7 @@ export default function CompetitionsPage() {
   const requestSeq = useRef(0)
 
   useEffect(() => {
-    fetchWcaCountries().then(setCountries).catch(() => setError("Couldn't load the country list from the WCA API."))
+    fetchWcaCountries().then(setCountries).catch(() => setError("Couldn't load the country list. Check your connection, then open this page again."))
   }, [])
 
   // Initial country: linked WCA profile > saved choice > none.
@@ -146,7 +146,7 @@ export default function CompetitionsPage() {
         setHasMore(result.hasMore)
         setPage(pageNumber)
       } catch {
-        if (seq === requestSeq.current) setError("Couldn't load competitions from the WCA API — try again in a moment.")
+        if (seq === requestSeq.current) setError("Couldn't load competitions. Check your connection, then try again.")
       } finally {
         if (seq === requestSeq.current) setLoading(false)
       }

@@ -1,9 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useState } from "react"
-import Image from "next/image"
 import { ExternalLink, Link2, Loader2, Medal, Unlink } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { WcaAvatar } from "@/components/wca-avatar"
 import { Card } from "@/components/ui/card"
 import {
   countryFlag,
@@ -117,20 +117,17 @@ export function WcaProfileCard({ uid }: WcaProfileCardProps) {
     <Card className="p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          {info?.person.avatar && !info.person.avatar.is_default ? (
-            <Image
-              src={info.person.avatar.thumb_url}
-              alt={`${info.person.name}'s WCA avatar`}
-              width={56}
-              height={56}
-              unoptimized
-              className="h-14 w-14 shrink-0 rounded-lg object-cover"
-            />
-          ) : (
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-secondary text-2xl">
-              {info ? countryFlag(info.person.country_iso2) : "…"}
-            </div>
-          )}
+          <WcaAvatar
+            src={info?.person.avatar?.is_default ? undefined : info?.person.avatar?.thumb_url}
+            alt={`${info?.person.name}'s WCA avatar`}
+            size={56}
+            className="h-14 w-14 shrink-0 rounded-lg object-cover"
+            fallback={
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-secondary text-2xl">
+                {info ? countryFlag(info.person.country_iso2) : "…"}
+              </div>
+            }
+          />
           <div className="min-w-0">
             <h2 className="break-words text-lg font-semibold sm:text-xl">
               {info?.person.name ?? wcaId}

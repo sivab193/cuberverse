@@ -1,10 +1,10 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Image from "next/image"
 import Link from "next/link"
 import { Box, ExternalLink, MapPin, Trophy } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { WcaAvatar } from "@/components/wca-avatar"
 import { DetailList, type DetailListItem } from "@/components/detail-list"
 import {
   OWNER_WCA_ID,
@@ -114,20 +114,17 @@ export function WcaProfile({ initial }: { initial: WcaProfileData }) {
         <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
           {info ? (
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
-              {info.person.avatar && !info.person.avatar.is_default ? (
-                <Image
-                  src={info.person.avatar.url}
-                  alt=""
-                  width={96}
-                  height={96}
-                  unoptimized
-                  className="h-20 w-20 shrink-0 rounded-xl object-cover ring-1 ring-border sm:h-24 sm:w-24"
-                />
-              ) : (
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-secondary text-3xl sm:h-24 sm:w-24">
-                  {countryFlag(info.person.country_iso2)}
-                </div>
-              )}
+              <WcaAvatar
+                src={info.person.avatar?.is_default ? undefined : info.person.avatar?.url}
+                alt=""
+                size={96}
+                className="h-20 w-20 shrink-0 rounded-xl object-cover ring-1 ring-border sm:h-24 sm:w-24"
+                fallback={
+                  <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-secondary text-3xl sm:h-24 sm:w-24">
+                    {countryFlag(info.person.country_iso2)}
+                  </div>
+                }
+              />
 
               <div className="min-w-0">
                 <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-4xl">
